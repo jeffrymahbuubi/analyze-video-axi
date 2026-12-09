@@ -1,0 +1,44 @@
+# Third-party clones and media (read-only references, large files)
+/references/
+/resources/
+*.mp4
+*.mkv
+*.mov
+*.webm
+*.wav
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+dist/
+build/
+*.egg-info/
+
+# Model weights and caches
+/models/
+.cache/
+*.safetensors
+*.gguf
+
+# Job outputs of the tool
+.analyze-video/
+/runs/
+
+# Tooling
+/site/
+.playwright-cli/
+.mobbin/
+.claude/settings.local.json
+.claude/worktrees/
+
+# Secrets
+.env
+.env.*
+
+# claude-flow runtime state
+.claude-flow/
+.swarm/

@@ -1,0 +1,52 @@
+[project]
+site_name = "analyze-video-axi"
+site_description = "Index a video once on your own GPU, then let an AI agent look up its speech, frames, scenes and sounds."
+site_url = "https://jeffrymahbuubi.github.io/analyze-video-axi/"
+repo_url = "https://github.com/jeffrymahbuubi/analyze-video-axi"
+docs_dir = "docs-site"
+site_dir = "site"
+strict = true
+nav = [
+  { "Home" = "index.md" },
+  { "Get started" = [
+    "install.md",
+    "quickstart.md",
+    "models.md",
+  ] },
+  { "Guides" = [
+    "guide/indexing.md",
+    "guide/lookups.md",
+    "guide/agents.md",
+    "guide/notes.md",
+    "guide/configuration.md",
+  ] },
+  { "Command reference" = [
+    "reference/index.md",
+    "reference/home.md",
+    "reference/index-command.md",
+    "reference/jobs.md",
+    "reference/show.md",
+    "reference/rm.md",
+    "reference/scenes.md",
+    "reference/scene.md",
+    "reference/frames.md",
+    "reference/transcript.md",
+    "reference/sounds.md",
+    "reference/search.md",
+    "reference/frame.md",
+    "reference/export.md",
+    "reference/setup.md",
+    "reference/doctor.md",
+  ] },
+]
+
+[project.theme]
+font = false
+features = [
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.sections",
+  "navigation.top",
+  "search.highlight",
+]

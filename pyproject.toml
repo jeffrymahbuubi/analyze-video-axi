@@ -1,0 +1,82 @@
+[project]
+name = "analyze-video-axi"
+version = "0.1.0"
+description = "AXI-style CLI that lets AI agents understand video: speech, frames, scenes, sounds and motion"
+readme = "README.md"
+authors = [
+    { name = "Aunuun Jeffry Mahbuubi", email = "66674041+jeffrymahbuubi@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "accelerate>=1.16.0",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "toon-format>=1.2,<2",
+    "torch>=2.14.1",
+    "torchvision>=0.29.1",
+    "transformers>=4.57",
+]
+
+[project.scripts]
+analyze-video-axi = "analyze_video_axi:main"
+
+[project.optional-dependencies]
+# Opt-in `index --model 8b-4bit` (Qwen3-VL-8B in 4-bit). Install: uv sync --extra 8b
+8b = [
+    "bitsandbytes>=0.50.2",
+]
+
+[tool.uv.sources]
+# CUDA builds on Windows/Linux (Blackwell sm_120 needs CUDA 12.8+); PyPI (CPU/MPS) on macOS.
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+torchvision = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[build-system]
+requires = ["uv_build>=0.12.3,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pip-audit>=2.10.1",
+    "pre-commit>=4.7.0",
+    "pyright>=1.1.414",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+docs = [
+    "zensical==0.1.6",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = [".claude", ".agents", "openspec", "references", "resources", "scripts/audit_release.py"]
+force-exclude = true
+
+[tool.ruff.lint]
+# E/W pycodestyle, F pyflakes, I isort, B bugbear, UP pyupgrade, S bandit (unsafe patterns),
+# SIM simplify, PTH pathlib, RUF ruff-specific
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "PTH", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]  # assert is fine in tests
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not gpu'"
+markers = [
+    "gpu: needs an NVIDIA GPU and downloaded models (run with -m gpu)",
+]

@@ -1,0 +1,78 @@
+# Workshop to knowledge
+
+Turn one indexed video into knowledge notes, and, only when the user asks, into an Agent Skill. The
+notes come first. A skill is derived from reviewed notes and never directly from the index.
+
+You write the notes. `analyze-video-axi` supplies source material only; it never summarises a video on
+its own and calls no hosted model.
+
+## 1. Index the video
+
+1. Run `analyze-video-axi doctor`. Fix what it reports before continuing.
+2. Run `analyze-video-axi index <video>`. This can take a long time for a long video; tell the user.
+   If the run stops, run the same command again: finished stages are not repeated.
+3. Run `analyze-video-axi show <job>` and check that the status is `indexed` and that few frames
+   failed. If the `scenes` stage is not `done`, the export in step 2 refuses to run.
+
+## 2. Export the source pack
+
+Run `analyze-video-axi export <job> --out <dir>`, with a folder that is not part of any other work
+(for example `notes-src`). The pack holds:
+
+- `index.md`: every part with its time range and the titles of its scenes. Read it first.
+- `parts/01.md`, `parts/02.md`, ...: at most 10 minutes of source time each, never across skipped dead
+  air. Each scene has its summary, its transcript with a time marker at least every minute, its
+  unique frames (kind, description, on-screen text, motion, absolute image path) and its sound events.
+
+Exporting again overwrites the pack only if it changed; a pack you edited by hand is never overwritten
+without `--force`. Keep your notes outside the pack folder.
+
+## 3. Write knowledge notes
+
+Read `index.md`, decide the topics, then read the part files one at a time (they are sized to fit a
+context window; do not load them all at once). Write one note per topic, not one per part: a topic may
+span several parts.
+
+For each note:
+
+- Start with a title, one paragraph on what the topic is and why it matters, and the source time range.
+- Write what the speaker explains, what the screen shows (code, commands, diagrams, slide text), and
+  decisions, caveats and warnings. Quote code and commands from the on-screen text exactly; the
+  transcript may mis-hear identifiers, so prefer the screen for spelling and the speech for reasoning.
+- Cite every claim with the time marker of its source in the form `[t=H:MM:SS]`, copied from the pack.
+  A claim without a marker is a claim a reader cannot check; leave it out or mark it as your inference.
+- Copy the key frames into the notes folder (for example `notes/images/t00123000.jpg`) and link them
+  from the note with the citation. Pick frames that carry information: a code listing, a diagram, a
+  terminal result. Skip title cards and webcam shots.
+- When something is unclear, search before guessing: `analyze-video-axi search <job> "<words>"`, then
+  `analyze-video-axi scene <job> <n>`. For small text in a frame use
+  `analyze-video-axi frame <job> --at <time> --crop x,y,w,h` to get a full-resolution crop.
+- Never state what the video does not show. Dead air was skipped, and frames marked as not described
+  have only their image: look at the image or say that it was not described.
+
+End the set of notes with an index note that lists the notes and the parts each one covers.
+
+## 4. Review the notes with the user
+
+Show the user the list of notes and ask them to check it against the video: wrong or missing topics,
+misread code, claims without a marker. Fix what they find. Do not continue to step 5 until the user
+agrees the notes are good enough to build on.
+
+## 5. Distill an Agent Skill (only when asked)
+
+Do this only when the user asks for a skill. Build it from the reviewed notes, never from the raw index,
+so that everything in the skill has passed the review in step 4.
+
+1. Decide what the skill is for: a task the user wants an agent to do after watching this workshop, not
+   a retelling of the workshop. Write a `description` that says when to use it.
+2. Create the skill folder with `SKILL.md` (frontmatter `name` and `description`) holding the
+   procedure in a few pages, and put detail in `references/` files that `SKILL.md` links to. Reuse the
+   exact code and commands from the notes, with the `[t=H:MM:SS]` source of each kept as a comment or
+   footnote so a reader can trace it back to the video.
+3. Leave out anything that is only opinion, history or small talk.
+
+## 6. Human review before install
+
+Never install the skill yourself. Put it in a draft folder, show the user its `SKILL.md` and file
+list, and say which notes each part came from. Install it (copy it into `.claude/skills/` or another
+skills folder) only after the user has read it and says to. Changes after that start again at step 4.
