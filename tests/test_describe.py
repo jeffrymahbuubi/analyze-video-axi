@@ -41,7 +41,11 @@ def answer(kind: str = "code", *, motion: str = "") -> str:
 
 
 def pending_job(home: Path) -> Job:
-    """The synthetic job with every frame reset to `pending` (8 unique + 1 duplicate)."""
+    """The synthetic job with every frame reset to `pending` (8 unique + 1 duplicate).
+
+    All keyframe files get the same bytes: equal sizes keep the time order the tests below rely
+    on (the batch order by file size has its own tests in `test_describe_order.py`).
+    """
     job = make_job(home)
     doc: Frames = job.load_frames()
     for frame in doc["frames"]:
@@ -50,6 +54,9 @@ def pending_job(home: Path) -> Job:
         )
         frame["seconds"] = 0.0
     job.save("frames", doc)
+    same = job.dir.joinpath(doc["frames"][0]["file"]).read_bytes()
+    for frame in doc["frames"]:
+        (job.dir / frame["file"]).write_bytes(same)
     return job
 
 

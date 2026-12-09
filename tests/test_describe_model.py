@@ -92,10 +92,11 @@ def test_8b_options_load_the_8b_and_use_the_p3_prompt(
     # a frame without strips: the shared keyframe prompt, and an empty motion
     assert set(keyframe_prompts(vlm)) == {describe.prompt_for(1)}
     frames = job.load_frames()["frames"]
-    for frame, images in zip(
-        [f for f in frames if f["duplicate_of"] is None], vlm.images, strict=True
-    ):
-        assert (frame["motion"] == "") == (len(images) == 1)
+    sent = {int(images[0].name[1:9]): images for images in vlm.images}  # called in size order
+    unique = [f for f in frames if f["duplicate_of"] is None]
+    assert sorted(sent) == sorted(f["ms"] for f in unique)
+    for frame in unique:
+        assert (frame["motion"] == "") == (len(sent[frame["ms"]]) == 1)
 
 
 def test_options_without_a_model_load_the_4b_and_use_the_p2c_prompt(

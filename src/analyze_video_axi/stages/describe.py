@@ -1,7 +1,10 @@
 """Describe stage: one vision-model call per chunk of unique keyframes.
 
 Each answer holds kind, title, description, on-screen text and motion. Frames are described in
-chunks of `BATCH_SIZE` (1 on the CPU); frames.json is saved after every chunk.
+chunks of `BATCH_SIZE` (1 on the CPU); frames.json is saved after every chunk. The frames still to
+do are taken in order of keyframe file size, smallest first (`batch_order`): a call lasts as long
+as its longest answer, and file size follows the amount of text on screen, so frames with little
+on them no longer wait for a code screen. frames.json itself stays in time order.
 
 Descriptions come from the pixels alone, and the prompt says so (`GROUNDING`): the model must not
 guess what is not on screen (what produced it, what a counter stands for, the language of code that
@@ -62,6 +65,7 @@ TEXT_CUT_MARK = "[text cut off]"  # last line of a text that was cut off (loop o
 TRIM_MAX_PERIOD = 1200  # longest repeating unit (characters) trimmed: a block of code lines
 TRIM_MIN_REPEATS = 3  # a repeated tail needs at least this many periods...
 TRIM_MIN_RUN = 24  # ...and at least this many characters
+TRIM_LONG_PERIOD = 64  # characters: from this period on, two periods plus TRIM_MIN_RUN are enough
 
 _DECODER = json.JSONDecoder(strict=False)  # strict=False: raw line breaks inside a string are ok
 # A valid JSON escape pair (kept as it is) or a stray backslash (doubled).
@@ -185,18 +189,22 @@ def _read_fields(text: str) -> tuple[dict[str, Any], bool]:
 def _trim_repeat(text: str) -> str:
     """Cut the repeated run at the end of `text` down to one period (a loop the model fell into).
 
-    A run counts when it has at least TRIM_MIN_REPEATS periods and TRIM_MIN_RUN characters. The
-    run also covers the characters in front of it that happen to match, so the cut may fall inside
-    a word; it then moves on to the next whitespace if that is within one period.
+    A run counts when it has at least TRIM_MIN_REPEATS periods and TRIM_MIN_RUN characters, or,
+    for a period of at least TRIM_LONG_PERIOD characters, two periods and TRIM_MIN_RUN characters
+    (the loop guard stops a long block after two copies and a part of a third). The run also
+    covers the characters in front of it that happen to match, so the cut may fall inside a word;
+    it then moves on to the next whitespace if that is within one period.
     """
     keep, kept_period = len(text), 0
-    for period in range(1, min(TRIM_MAX_PERIOD, len(text) // TRIM_MIN_REPEATS) + 1):
+    longest = max(len(text) // TRIM_MIN_REPEATS, (len(text) - TRIM_MIN_RUN) // 2)
+    for period in range(1, min(TRIM_MAX_PERIOD, longest) + 1):
         start = len(text) - period
         while start > 0 and text[start - 1] == text[start - 1 + period]:
             start -= 1
-        if len(text) - start >= max(TRIM_MIN_REPEATS * period, TRIM_MIN_RUN) and (
-            start + period < keep
-        ):
+        copies = TRIM_MIN_REPEATS * period
+        if period >= TRIM_LONG_PERIOD:
+            copies = min(copies, 2 * period + TRIM_MIN_RUN)
+        if len(text) - start >= max(copies, TRIM_MIN_RUN) and start + period < keep:
             keep, kept_period = start + period, period
     if keep < len(text) and not (text[keep - 1].isspace() or text[keep].isspace()):
         for end in range(keep, min(len(text), keep + kept_period)):
@@ -219,6 +227,21 @@ def _read_object(raw: str) -> tuple[dict[str, Any], bool] | None:
             continue
         return (cast(dict[str, Any], loaded), False) if isinstance(loaded, dict) else None
     return _read_fields(repaired)
+
+
+def answer_complete(raw: str) -> bool:
+    """True when the first object of `raw` decodes whole (as it is or after the escape repair)."""
+    start = raw.find("{")
+    if start < 0:
+        return False
+    body = raw[start:]
+    for candidate in (body, _ESCAPE.sub(_double_stray, body)):
+        try:
+            loaded, _ = _DECODER.raw_decode(candidate)
+        except ValueError:
+            continue
+        return isinstance(loaded, dict)
+    return False
 
 
 def parse_description(raw: str) -> dict[str, str] | None:
@@ -409,6 +432,22 @@ def describe_items(
         )
 
 
+def batch_order(job_dir: Path, frames: Sequence[Frame]) -> list[Frame]:
+    """`frames` sorted by (size in bytes of job_dir / frame["file"], frame["ms"]).
+
+    A missing file has size 0. Returns a new list; the frames are not copied.
+    """
+
+    def key(frame: Frame) -> tuple[int, int]:
+        try:
+            size = (job_dir / frame["file"]).stat().st_size
+        except OSError:
+            size = 0
+        return size, frame["ms"]
+
+    return sorted(frames, key=key)
+
+
 def run(ctx: StageContext) -> StageResult:
     job = ctx.job
     activity_min = _activity_min()
@@ -417,6 +456,7 @@ def run(ctx: StageContext) -> StageResult:
     todo = [f for f in unique if f["status"] != "ok"]
     if not todo:
         return StageResult(items=len(unique), failed=0, note="all frames already described")
+    todo = batch_order(job.dir, todo)
 
     size = batch_size(ctx)
     strip_dir = job.strip_path(0).parent

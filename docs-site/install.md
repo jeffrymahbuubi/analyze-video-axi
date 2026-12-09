@@ -43,7 +43,7 @@ Do the same for the other two rows, with their repository, revision and folder n
 ## Optional: the 8B vision model
 
 `index --model 8b-4bit` describes frames with Qwen3-VL-8B in 4-bit. It reads more on-screen text, is
-about 15% slower on the measured slice and needs a CUDA GPU. It needs an extra Python package and one
+about 20% slower on the measured slice and needs a CUDA GPU. It needs an extra Python package and one
 more model.
 
 ```text

@@ -1,6 +1,6 @@
 [project]
 name = "analyze-video-axi"
-version = "0.1.1"
+version = "0.1.2"
 description = "AXI-style CLI that lets AI agents understand video: speech, frames, scenes, sounds and motion"
 readme = "README.md"
 authors = [
