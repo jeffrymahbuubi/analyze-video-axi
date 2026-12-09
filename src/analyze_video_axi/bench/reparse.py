@@ -6,7 +6,8 @@ Read-only and offline: it re-parses the stored `raw` answer of every unique fram
 - `failed_before`: unique frames stored as `failed`.
 - `repaired` / `cut`: those frames that parse now, without / with the `TEXT_CUT_MARK` text.
 - `still_failed`: ms of the failed frames that still do not parse; `failed_after`: their share.
-- `changed_ok`: ms of `ok` frames whose kind, title, description or text would change.
+- `changed_ok`: ms of `ok` frames whose kind, title, description or text would change; frames
+  that hold a copied answer (`reuse.is_copy`) are left out.
 """
 
 import argparse
@@ -16,7 +17,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from analyze_video_axi.contracts import CliError, Frame, Frames
-from analyze_video_axi.stages import describe
+from analyze_video_axi.stages import describe, reuse
 from analyze_video_axi.store import open_job
 
 Parser = Callable[[str], dict[str, str] | None]
@@ -50,7 +51,11 @@ def count_salvage(frames: Frames, parse: Parser = describe.parse_description) ->
                 cut += 1
             else:
                 repaired += 1
-        elif frame["status"] == "ok" and _changed(frame, parse(frame["raw"])):
+        elif (
+            frame["status"] == "ok"
+            and not reuse.is_copy(frame)  # a copied answer has no raw to parse
+            and _changed(frame, parse(frame["raw"]))
+        ):
             changed_ok.append(frame["ms"])
     return {
         "unique": len(unique),

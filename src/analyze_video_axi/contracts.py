@@ -281,6 +281,7 @@ class Frame(TypedDict):
     motion: str
     raw: str
     seconds: float  # model time spent on this frame
+    same_as: NotRequired[int | None]  # ms of an earlier described frame whose answer is reused
 
 
 class Frames(TypedDict):

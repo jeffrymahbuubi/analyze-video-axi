@@ -62,8 +62,9 @@ def test_identical_images_are_duplicates(tmp_path: Path) -> None:
     assert is_duplicate(fingerprint(a), fingerprint(b))
 
 
-def test_one_line_change_is_still_a_duplicate(tmp_path: Path) -> None:
-    # dHash on 9x8 cannot see one typed line; the motion strip (activity) catches that instead.
+def test_one_line_change_keeps_the_same_fingerprint(tmp_path: Path) -> None:
+    # About the fingerprint only: dHash on 9x8 cannot see one typed line. The pixel test of
+    # `judge_duplicates` (tests/test_dedup.py) is what makes such a frame unique.
     a = _screen(tmp_path / "a.jpg", BASE_LINES)
     b = _screen(tmp_path / "b.jpg", [*BASE_LINES, (240, 150)])
     hash_a, luma_a = fingerprint(a)

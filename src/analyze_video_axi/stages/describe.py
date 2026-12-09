@@ -1,36 +1,35 @@
 """Describe stage: one vision-model call per chunk of unique keyframes.
 
-Each answer holds kind, title, description, on-screen text and motion. Frames are described in
-chunks of `BATCH_SIZE` (1 on the CPU); frames.json is saved after every chunk. The frames still to
-do are taken in order of keyframe file size, smallest first (`batch_order`): a call lasts as long
-as its longest answer, and file size follows the amount of text on screen, so frames with little
-on them no longer wait for a code screen. frames.json itself stays in time order.
+Each answer holds kind, title, description, on-screen text and motion. Frames go in chunks of
+`BATCH_SIZE` (1 on the CPU); frames.json is saved after every chunk. The frames still to do are
+taken smallest keyframe file first (`batch_order`): a call lasts as long as its longest answer and
+file size follows the amount of text. frames.json itself stays in time order.
 
 Descriptions come from the pixels alone, and the prompt says so (`GROUNDING`): the model must not
 guess what is not on screen (what produced it, what a counter stands for, the language of code that
 no file name or status bar names), writes "unreadable" for what is too small to read, and names a
-file or page only by the active tab or the window title. Why: the first stored runs invented such
-context and took names from inactive tabs, file lists and pop-ups. The faithfulness set of
-`bench/faith.py` measures the effect; the wording is a constant so it can be reworded and tested
-without touching the answer shape (field order, motion rules, limits and parser stay as they are).
+file or page only by the active tab or the window title (the first runs invented such context).
+`bench/faith.py` measures the effect; the wording is a constant and the answer shape stays as is.
+
+A keyframe with `same_as` shows a screen described earlier and is not sent to the model: the
+sources come first, then `stages/reuse.py` copies kind, title, description and text, with an empty
+motion (such a frame has no active interval). If its source failed, the frame is described itself.
 
 When the interval after a keyframe shows activity, up to 6 evenly spaced low-resolution strip
-frames join the keyframe in the same call so the model can say what changes. Model output is
-untrusted text: it is parsed defensively and never executed.
+frames join the keyframe in its call so the model can say what changes. Model output is untrusted
+text: it is parsed defensively and never executed.
 
 Two prompt variants exist, chosen by the job's model (`models.VLM_CHOICES`): `p2c` (the 4B model;
 its strings never change) and `p3` (the opt-in 8B). They differ only in the motion rule of the
 interval prompt. The 8B copies the first image into `motion` unless the rule forbids the empty
-string, and it then answers with the words "no visible change"; the code stores that answer as an
-empty motion for every variant (ADR 0004).
+string, and then answers "no visible change"; the code stores that as an empty motion (ADR 0004).
 
 An answer that is flawed but usable (invalid backslash escapes, stray characters after the object,
-or cut off inside the on-screen text by the loop guard or the answer limit) is salvaged by the
-parser and stored as `ok`; only an answer without a usable kind, title and description is asked
-again, and fails when the second answer is just as unusable.
+or cut off inside the text by the loop guard or the answer limit) is salvaged by the parser and
+stored as `ok`; only an answer without a usable kind, title and description is asked again, and
+fails when the second answer is just as unusable.
 """
 
-import importlib
 import json
 import os
 import re
@@ -49,8 +48,9 @@ from analyze_video_axi.contracts import (
     StageContext,
     StageResult,
 )
+from analyze_video_axi.media.dedup import ACTIVITY_MIN
+from analyze_video_axi.stages import reuse
 
-FALLBACK_ACTIVITY_MIN = 0.15  # used only when `media.dedup` (frames unit) cannot be imported
 MAX_STRIP_FRAMES = 6
 BATCH_SIZE = 8  # frames per model call on a GPU
 BATCH_MAX = 16  # largest accepted override; keeps a re-described slice within 25 frames
@@ -383,15 +383,6 @@ def batch_size(ctx: StageContext) -> int:
     )
 
 
-def _activity_min() -> float:
-    """The activity share from `media.dedup` (single source of truth, owned by the frames unit)."""
-    try:
-        dedup = importlib.import_module("analyze_video_axi.media.dedup")
-        return float(dedup.ACTIVITY_MIN)
-    except (ImportError, AttributeError):
-        return FALLBACK_ACTIVITY_MIN
-
-
 def prompt_for(image_count: int, variant: str = PROMPT_DEFAULT) -> str:
     """The stage prompt for one keyframe sent as `image_count` images (keyframe + strips).
 
@@ -413,7 +404,7 @@ def strip_times_of(job: Job) -> list[int]:
 
 def interval_strips(frame: Frame, strip_times: Sequence[int]) -> list[int]:
     """ms of the strip frames the stage sends with `frame`; [] when its interval is not active."""
-    if frame["activity"] < _activity_min():
+    if frame["activity"] < ACTIVITY_MIN:
         return []
     inside = [t for t in strip_times if frame["ms"] <= t < frame["end_ms"]]
     return pick_evenly(inside, MAX_STRIP_FRAMES)
@@ -448,47 +439,62 @@ def batch_order(job_dir: Path, frames: Sequence[Frame]) -> list[Frame]:
     return sorted(frames, key=key)
 
 
+def _describe_pass(
+    ctx: StageContext, vlm: backends.VlmBackend, doc: Frames, todo: Sequence[Frame], done: int
+) -> int:
+    """Describe `todo` in chunks, saving after each; returns `done` plus the frames handled."""
+    job = ctx.job
+    strip_times: list[int] | None = None
+    variant = models.vlm_choice(models.vlm_name(ctx.options)).prompt
+    total = sum(1 for f in doc["frames"] if f["duplicate_of"] is None)
+    size = batch_size(ctx)
+    ordered = batch_order(job.dir, todo)
+    for first in range(0, len(ordered), size):
+        chunk = ordered[first : first + size]
+        items: list[_Item] = []
+        for frame in chunk:
+            path = job.dir / frame["file"]
+            images = [path]
+            if frame["activity"] >= ACTIVITY_MIN:
+                if strip_times is None:
+                    strip_times = _strip_times(job.strip_path(0).parent)
+                images += [job.strip_path(t) for t in interval_strips(frame, strip_times)]
+            if not path.exists():
+                _clear(frame)
+                frame["raw"] = f"frame file missing: {frame['file']}"
+                continue
+            items.append((frame, images, prompt_for(len(images), variant)))
+        if items:
+            _describe_chunk(vlm, items)
+        done += len(chunk)
+        ctx.progress(done, total)
+        job.save("frames", doc)  # a kill loses at most the chunk being described
+    return done
+
+
 def run(ctx: StageContext) -> StageResult:
     job = ctx.job
-    activity_min = _activity_min()
     doc: Frames = job.load_frames()
     unique = [f for f in doc["frames"] if f["duplicate_of"] is None]
-    todo = [f for f in unique if f["status"] != "ok"]
+    todo = reuse.first_pass(unique)
+    first_round = bool(todo)
+    if not todo:  # a kill before the copies were made, or only failed sources left
+        todo = reuse.copy_round(job, doc, unique)
     if not todo:
         return StageResult(items=len(unique), failed=0, note="all frames already described")
-    todo = batch_order(job.dir, todo)
-
-    size = batch_size(ctx)
-    strip_dir = job.strip_path(0).parent
-    strip_times: list[int] | None = None
-    name = models.vlm_name(ctx.options)
-    variant = models.vlm_choice(name).prompt
-    vlm = backends.get_vlm(ctx.options["device"], model=name)
-    done = len(unique) - len(todo)
+    batch_size(ctx)  # a bad override stops the stage before the model loads
+    vlm = backends.get_vlm(ctx.options["device"], model=models.vlm_name(ctx.options))
+    done = sum(1 for f in unique if f["status"] == "ok")
     ctx.progress(done, len(unique))
     try:
-        for first in range(0, len(todo), size):
-            chunk = todo[first : first + size]
-            items: list[_Item] = []
-            for frame in chunk:
-                path = job.dir / frame["file"]
-                images = [path]
-                if frame["activity"] >= activity_min:
-                    if strip_times is None:
-                        strip_times = _strip_times(strip_dir)
-                    images += [job.strip_path(t) for t in interval_strips(frame, strip_times)]
-                if not path.exists():
-                    _clear(frame)
-                    frame["raw"] = f"frame file missing: {frame['file']}"
-                    continue
-                items.append((frame, images, prompt_for(len(images), variant)))
-            if items:
-                _describe_chunk(vlm, items)
-            done += len(chunk)
-            ctx.progress(done, len(unique))
-            job.save("frames", doc)  # a kill loses at most the chunk being described
+        done = _describe_pass(ctx, vlm, doc, todo, done)
+        if first_round:  # frames of a failed source are described themselves
+            again = reuse.copy_round(job, doc, unique)
+            if (final := len(unique) - len(again)) > done:
+                ctx.progress(final, len(unique))
+            _describe_pass(ctx, vlm, doc, again, final)
     finally:
         job.save("frames", doc)  # keeps finished frames when the model fails midway
         vlm.close()
     failed = sum(1 for f in unique if f["status"] == "failed")
-    return StageResult(items=len(unique) - failed, failed=failed)
+    return StageResult(items=len(unique) - failed, failed=failed, note=reuse.note_of(unique))

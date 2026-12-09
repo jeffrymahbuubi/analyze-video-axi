@@ -82,9 +82,15 @@ kept ranges, spread over the whole video, up to `--max-frames` (default 900). Tw
 - `--scene-threshold X` (0 to 1, default 0.1) is how large a visual change must be to count as a scene
   change.
 
-A keyframe that is almost identical to the one before it is marked as a duplicate of it and is not
-described again. A slide that stays up for two minutes costs one description. Lookups show only the
-unique frames.
+A keyframe that shows the same screen as the unique keyframe before it is marked as a duplicate of
+it and is not described again. A slide that stays up for two minutes costs one description. The
+same window with new content, such as another file in the editor or new terminal output, counts as
+a new keyframe; a moving webcam box or mouse pointer does not. Lookups show only the unique frames.
+
+When a screen comes back later, for example the same slide after a look at the code, its keyframe
+stays in the index at its own time but takes the description of the first time the screen was
+shown; it is not described again. A keyframe that is followed by movement is always described
+itself, so its motion sentence is its own.
 
 ## How scenes are grouped
 

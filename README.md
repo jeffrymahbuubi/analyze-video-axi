@@ -23,7 +23,7 @@ hf-safe-get distil-whisper/distil-large-v3.5 --revision 728a7691f3ff1d3d971528d3
 hf-safe-get MIT/ast-finetuned-audioset-10-10-0.4593 --revision f826b80d28226b62986cc218e5cec390b1096902 --local-dir <models>/ast-audioset
 ```
 
-Optional, for `index --model 8b-4bit` (Qwen3-VL-8B in 4-bit: reads more on-screen text, about 20%
+Optional, for `index --model 8b-4bit` (Qwen3-VL-8B in 4-bit: reads more on-screen text, about 35%
 slower on the slice, CUDA only): `uv sync --extra 8b` and
 
 ```
@@ -83,8 +83,8 @@ Pick one:
 
 | Model | Index time / video length | Text recall | Kinds | Motion F1 | Failed frames |
 |---|---|---|---|---|---|
-| 4B (default) | 1.00 | 1.00 | 1.00 | 1.00 | 0 |
-| 8B in 4-bit (`--model 8b-4bit`) | 1.21 | 0.93 | 1.00 | 1.00 | 0 |
+| 4B (default) | 0.72 | 1.00 | 1.00 | 1.00 | 0 |
+| 8B in 4-bit (`--model 8b-4bit`) | 0.99 | 0.93 | 1.00 | 1.00 | 0 |
 
 Frame descriptions are batched 8 per call under a GPU memory cap; scored on a hand-checked set of
 21 items. On a blind frame set of 40 the two models are within judge noise (27-30 vs 29 of 40

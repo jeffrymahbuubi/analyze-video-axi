@@ -14,7 +14,7 @@ revisions.
 ## Default 4B or the optional 8B
 
 `index` describes frames with the 4B model by default. `index --model 8b-4bit` uses Qwen3-VL-8B in
-4-bit instead: it reads more on-screen text but is about 20% slower on the slice below, and it needs
+4-bit instead: it reads more on-screen text but is about 35% slower on the slice below, and it needs
 a CUDA GPU and `uv sync --extra 8b`.
 
 A job keeps its description model. `index` without `--model` reuses it, and a different `--model`
@@ -26,14 +26,14 @@ Measured on a 5-minute workshop slice, on an RTX PRO 2000 Blackwell with 16 GB:
 
 | Model | Index time / video length | Text recall | Kinds | Motion F1 | Failed frames |
 |---|---|---|---|---|---|
-| 4B (default) | 1.00 | 1.00 | 1.00 | 1.00 | 0 |
-| 8B in 4-bit (`--model 8b-4bit`) | 1.21 | 0.93 | 1.00 | 1.00 | 0 |
+| 4B (default) | 0.72 | 1.00 | 1.00 | 1.00 | 0 |
+| 8B in 4-bit (`--model 8b-4bit`) | 0.99 | 0.93 | 1.00 | 1.00 | 0 |
 
 Frame descriptions are batched 8 per call under a GPU memory cap; scored on a hand-checked set of
 21 items. On a blind frame set of 40 the two models are within judge noise (27-30 vs 29 of 40
 faithful); the 8B finds more on-screen strings (75 vs 68 of 94).
 
-An index time of 1.00 means indexing took about as long as the length of the video.
+An index time of 0.72 means indexing took about three quarters of the length of the video.
 
 ## Hardware
 
