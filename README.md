@@ -36,12 +36,9 @@ for any model that is missing.
 
 ## How it works
 
-![index pipeline](docs/diagrams/1-index-pipeline.png)
+![index pipeline](docs-site/assets/index-pipeline.png)
 
-![reading the index](docs/diagrams/2-read-the-index.png)
-
-Sources: `docs/diagrams/*.exd` (redraw with `npx -y diagram-axi draw <file>.exd --png --force`);
-the `.excalidraw` files open at excalidraw.com.
+![reading the index](docs-site/assets/read-the-index.png)
 
 ## Use
 
