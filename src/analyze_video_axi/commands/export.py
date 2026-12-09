@@ -25,6 +25,7 @@ from analyze_video_axi.contracts import (
     est_tokens,
     fmt_time,
 )
+from analyze_video_axi.screen_text import CODE_KINDS, TextPlan, plan_texts
 
 SUMMARY = "Write a Markdown source pack (index plus parts of at most 10 minutes) for note writing"
 
@@ -41,6 +42,13 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "--force",
         action="store_true",
         help="Write into a non-empty folder that holds something other than this job's pack",
+    )
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help=(
+            "Print every frame's description, motion and whole on-screen text (a much larger pack)"
+        ),
     )
 
 
@@ -122,29 +130,69 @@ def _transcript_paragraphs(segments: list[Segment]) -> list[str]:
     return paragraphs
 
 
-def _frame_lines(frame: Frame, job: Job) -> list[str]:
-    image = (job.dir / frame["file"]).resolve().as_posix()
+def _text_lines(frame: Frame, plan: TextPlan | None) -> list[str]:
+    """The on-screen text of a frame: whole, its new lines with a pointer, or a pointer only."""
+    text = frame["text"]
+    verify = " (verify before quoting)" if frame["kind"] in CODE_KINDS else ""
+    if plan is None or plan.mode == "whole":
+        fence = _fence(text)
+        return [f"- On-screen text{verify}:", "", fence + "text", text, fence]
+    ref = _t(cast(int, plan.ref_ms))
+    if plan.mode == "same":
+        return [f"- On-screen text: no new lines (see {ref})"]
+    body = "\n".join(plan.new_lines)
+    fence = _fence(body)
+    count = len(plan.new_lines)
+    noun = "1 new line" if count == 1 else f"{count} new lines"
+    head = f"- On-screen text{verify}, {noun} (the rest: see {ref}):"
+    return [head, "", fence + "text", body, fence]
+
+
+def _frame_lines(frame: Frame, plan: TextPlan | None, *, full: bool) -> list[str]:
     if frame["status"] != "ok":
         head = f"#### {_t(frame['ms'])} not described (status {frame['status']})"
-        return [head, "", f"- Image: {image}", ""]
+        return [head, "", f"- Image: {frame['file']}", ""]
     lines = [f"#### {_t(frame['ms'])} {frame['kind']}: {frame['title']}", ""]
-    lines.append(f"- Description: {frame['description']}")
-    if frame["motion"]:
-        lines.append(f"- Motion: {frame['motion']}")
-    lines.append(f"- Image: {image}")
-    if frame["text"]:
-        fence = _fence(frame["text"])
-        lines += ["- On-screen text:", "", fence + "text", frame["text"], fence]
+    has_text = bool(frame["text"].strip())
+    if full or not has_text:
+        lines.append(f"- Description: {frame['description']}")
+        if frame["motion"]:
+            lines.append(f"- Motion: {frame['motion']}")
+    lines.append(f"- Image: {frame['file']}")
+    if has_text:
+        lines += _text_lines(frame, None if full else plan)
     lines.append("")
     return lines
 
 
+def _unique_frames(scene: Scene, frames: dict[int, Frame]) -> list[Frame]:
+    unique = [
+        frames[ms] for ms in scene["frames"] if ms in frames and frames[ms]["duplicate_of"] is None
+    ]
+    return sorted(unique, key=lambda f: f["ms"])
+
+
+def _part_plans(part: Part, frames: dict[int, Frame]) -> dict[int, TextPlan]:
+    """Text plan of every described frame with text of a part, in the order the file prints them."""
+    sequence: list[tuple[int, str, str]] = []
+    listed: set[int] = set()
+    for scene in part.scenes:
+        for frame in _unique_frames(scene, frames):
+            if frame["ms"] in listed or frame["status"] != "ok" or not frame["text"].strip():
+                continue
+            listed.add(frame["ms"])
+            sequence.append((frame["ms"], frame["kind"], frame["text"]))
+    return plan_texts(sequence)
+
+
 def _scene_lines(
     scene: Scene,
-    job: Job,
     frames: dict[int, Frame],
     segments: list[Segment],
     events: list[SoundEvent],
+    plans: dict[int, TextPlan],
+    *,
+    full: bool,
 ) -> list[str]:
     span = f"{fmt_time(scene['start_ms'])} to {fmt_time(scene['end_ms'])}"
     lines = [
@@ -161,13 +209,11 @@ def _scene_lines(
     for paragraph in paragraphs or ["(no speech in this scene)"]:
         lines += [paragraph, ""]
     lines += ["### Frames", ""]
-    unique = [
-        frames[ms] for ms in scene["frames"] if ms in frames and frames[ms]["duplicate_of"] is None
-    ]
+    unique = _unique_frames(scene, frames)
     if not unique:
         lines += ["(no frames in this scene)", ""]
-    for frame in sorted(unique, key=lambda f: f["ms"]):
-        lines += _frame_lines(frame, job)
+    for frame in unique:
+        lines += _frame_lines(frame, plans.get(frame["ms"]), full=full)
     if events:
         lines += ["### Sounds", ""]
         lines += [
@@ -179,6 +225,30 @@ def _scene_lines(
     return lines
 
 
+def _job_dir(job: Job) -> str:
+    return job.dir.resolve().as_posix()
+
+
+_PART_VERIFY = (
+    "On-screen text is read from the picture by a local model and can be wrong, most of all in "
+    "code and commands (an operator, a quote, an address). Before quoting text marked "
+    '"verify before quoting", check it on the screen: `analyze-video-axi frame {id} --at <time>` '
+    "(add `--crop x,y,w,h` to zoom in)."
+)
+_PART_REPEATS = (
+    "A frame whose on-screen text was already printed in this part shows only its new lines and "
+    "the frame to look at; `export --full` prints everything."
+)
+_INDEX_VERIFY = (
+    "- Check before quoting: on-screen text is read by a local model and can be wrong, most of "
+    'all in code and commands. Check text marked "verify before quoting" with '
+    "`analyze-video-axi frame {id} --at <time>` (add `--crop x,y,w,h` to zoom in)"
+)
+_INDEX_REPEATS = (
+    "- Repeated on-screen text is printed once per part; `export --full` prints everything"
+)
+
+
 def _part_file(
     part: Part,
     total: int,
@@ -186,6 +256,8 @@ def _part_file(
     filename: str,
     frames: dict[int, Frame],
     owned: dict[int, tuple[list[Segment], list[SoundEvent]]],
+    *,
+    full: bool,
 ) -> str:
     span = f"{_t(part.start_ms)} to {_t(part.end_ms)}"
     lines = [
@@ -193,16 +265,28 @@ def _part_file(
         "",
         f"Time range: {span}",
         "Cite sources in notes with the [t=H:MM:SS] markers below.",
-        "",
+        f"Frame images: each `Image:` path is relative to {_job_dir(job)}/",
+        _PART_VERIFY.format(id=job.id),
     ]
+    if not full:
+        lines.append(_PART_REPEATS)
+    lines.append("")
+    plans = {} if full else _part_plans(part, frames)
     for scene in part.scenes:
         segments, events = owned.get(scene["n"], ([], []))
-        lines += _scene_lines(scene, job, frames, segments, events)
+        lines += _scene_lines(scene, frames, segments, events, plans, full=full)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def _index_file(
-    job: Job, filename: str, duration_ms: int, parts: list[Part], names: list[str], dead: int
+    job: Job,
+    filename: str,
+    duration_ms: int,
+    parts: list[Part],
+    names: list[str],
+    dead: int,
+    *,
+    full: bool,
 ) -> str:
     lines = [
         f"# Source pack: {filename}",
@@ -212,6 +296,12 @@ def _index_file(
         f"- Parts: {len(parts)}",
         f"- Dead-air ranges skipped: {dead}",
         "- Citation format: [t=H:MM:SS] is a position in the original video file",
+        f"- Frame images: each `Image:` path in a part is relative to {_job_dir(job)}/",
+        _INDEX_VERIFY.format(id=job.id),
+    ]
+    if not full:
+        lines.append(_INDEX_REPEATS)
+    lines += [
         "",
         "## Parts",
         "",
@@ -229,7 +319,7 @@ def _index_file(
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
-def build_pack(job: Job) -> dict[str, str]:
+def build_pack(job: Job, *, full: bool = False) -> dict[str, str]:
     """Return `{relative path: text}` for index.md and every part of an indexed job."""
     manifest = job.manifest()
     state = manifest["stages"].get("scenes")
@@ -268,11 +358,11 @@ def build_pack(job: Job) -> dict[str, str]:
     duration = manifest["media"]["duration_ms"] if manifest["media"] else ordered[-1]["end_ms"]
     pack = {
         "index.md": _index_file(
-            job, manifest["source"]["filename"], duration, parts, names, len(dead)
+            job, manifest["source"]["filename"], duration, parts, names, len(dead), full=full
         )
     }
     for part, name in zip(parts, names, strict=True):
-        pack[name] = _part_file(part, len(parts), job, name, frames, owned)
+        pack[name] = _part_file(part, len(parts), job, name, frames, owned, full=full)
     return pack
 
 
@@ -368,7 +458,8 @@ def run(args: argparse.Namespace) -> Payload:
             code=2,
         )
     job = store.open_job(args.job)
-    pack = build_pack(job)  # fails before anything is written
+    full = bool(args.full)
+    pack = build_pack(job, full=full)  # fails before anything is written
     out = Path(args.out).resolve()
     written = write_pack(out, job.id, pack, force=bool(args.force))
     rows = [{"file": rel, "tokens": est_tokens(text)} for rel, text in pack.items()]
@@ -387,5 +478,12 @@ def run(args: argparse.Namespace) -> Payload:
     help_lines = [
         f"Read {(out / 'index.md').as_posix()} first, then one part file at a time",
         "Run `analyze-video-axi setup --skill` for the workflow that turns a pack into notes",
+        "Check code and commands on the screen before quoting them: "
+        f"`analyze-video-axi frame {job.id} --at <time>`",
     ]
+    if not full:
+        help_lines.append(
+            f"Run `analyze-video-axi export {job.id} --out {out.as_posix()} --full` "
+            "for every frame's description, motion and whole text"
+        )
     return Payload(data=data, rows_key="files", total=len(rows), help=help_lines)

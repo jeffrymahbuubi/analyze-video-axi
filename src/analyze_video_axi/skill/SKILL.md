@@ -58,13 +58,18 @@ A job reference is the job id or any unique prefix of at least 4 characters.
   that screen. Open the frame image when you need the rest.
 - Titles and descriptions are written by a small local model. For a file name, a number or a
   command, trust the on-screen text over the title, and open the frame image when it matters.
+- On-screen text of code and commands can be wrong too (an operator, a quote, an address). Before you
+  quote it, check it on the screen with `analyze-video-axi frame <job> --at <time>` (add
+  `--crop x,y,w,h` to zoom in).
 - Dead air is skipped and never indexed. `show <job>` lists the skipped ranges.
 
 ## Turning a video into knowledge notes or a skill
 
 The tool does not write notes or skills; you do. `analyze-video-axi export <job> --out <dir>` writes a
 Markdown source pack of the whole index (`index.md` and parts of at most 10 minutes, each scene with
-its summary, transcript, frames and sounds, every item marked `[t=H:MM:SS]`). Follow
+its summary, transcript, frames and sounds, every item marked `[t=H:MM:SS]`). The pack prints repeated
+on-screen text once per part, with a pointer to the earlier frame; `export --full` prints everything
+(a much larger pack). Follow
 [the workshop-to-knowledge workflow](references/workshop-to-knowledge.md) to write cited notes from the
 pack and, only when asked, to distill reviewed notes into an Agent Skill.
 

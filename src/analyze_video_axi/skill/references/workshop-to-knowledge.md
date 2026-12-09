@@ -22,7 +22,19 @@ Run `analyze-video-axi export <job> --out <dir>`, with a folder that is not part
 - `index.md`: every part with its time range and the titles of its scenes. Read it first.
 - `parts/01.md`, `parts/02.md`, ...: at most 10 minutes of source time each, never across skipped dead
   air. Each scene has its summary, its transcript with a time marker at least every minute, its
-  unique frames (kind, description, on-screen text, motion, absolute image path) and its sound events.
+  unique frames and its sound events. A frame has its kind and title, an image path relative to the
+  folder that the part names in its header, and its on-screen text. A frame's description and motion
+  are printed only when the frame has no on-screen text.
+
+The pack prints repeated on-screen text once per part. A frame whose lines were all printed earlier in
+the part shows `no new lines (see [t=...])` and the time of the frame to look at. A code or terminal
+frame that mostly repeats an earlier screen shows only its new lines and the same pointer. Every
+other frame is printed whole, so a slide that builds up row by row is always complete. If you need
+every frame with its description, motion and whole on-screen text, export with `--full` (a much
+larger pack).
+
+On-screen text is read from the picture by a local model. Text of code and terminal frames is marked
+`(verify before quoting)`; see step 3.
 
 Exporting again overwrites the pack only if it changed; a pack you edited by hand is never overwritten
 without `--force`. Keep your notes outside the pack folder.
@@ -37,8 +49,16 @@ For each note:
 
 - Start with a title, one paragraph on what the topic is and why it matters, and the source time range.
 - Write what the speaker explains, what the screen shows (code, commands, diagrams, slide text), and
-  decisions, caveats and warnings. Quote code and commands from the on-screen text exactly; the
-  transcript may mis-hear identifiers, so prefer the screen for spelling and the speech for reasoning.
+  decisions, caveats and warnings. Quote code and commands from the screen; the transcript may
+  mis-hear identifiers, so prefer the screen for spelling and the speech for reasoning.
+- Verify before quoting. Before you quote code, a command, an address or another exact string, run
+  `analyze-video-axi frame <job> --at <time>` (add `--crop x,y,w,h` for small text), look at the
+  picture and quote what it shows. The model that read the screen can get a character wrong in a way
+  that changes the meaning: in the test run it read `|| exit 0` where the screen shows `&& exit 0`,
+  and it merged two e-mail addresses into one. Text marked `(verify before quoting)` always gets this
+  check.
+- Leave out the names and personal details of private people, for example attendees named on a
+  question slide or in a chat window. The speaker and people named as public sources may stay.
 - Cite every claim with the time marker of its source in the form `[t=H:MM:SS]`, copied from the pack.
   A claim without a marker is a claim a reader cannot check; leave it out or mark it as your inference.
 - Copy the key frames into the notes folder (for example `notes/images/t00123000.jpg`) and link them
@@ -55,7 +75,7 @@ End the set of notes with an index note that lists the notes and the parts each 
 ## 4. Review the notes with the user
 
 Show the user the list of notes and ask them to check it against the video: wrong or missing topics,
-misread code, claims without a marker. Fix what they find. Do not continue to step 5 until the user
+misread code, claims without a marker, names of private people. Fix what they find. Do not continue to step 5 until the user
 agrees the notes are good enough to build on.
 
 ## 5. Distill an Agent Skill (only when asked)

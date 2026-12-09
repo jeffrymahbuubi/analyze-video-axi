@@ -147,11 +147,11 @@ def test_frame_entries_hold_all_fields(home: Path, tmp_path: Path) -> None:
     run_export(job, out)
     text = (out / "parts" / "01.md").read_text(encoding="utf-8")
     assert "#### [t=0:02:00] code: Parser module" in text
-    assert "- Motion: typing a function body" in text
     assert "def parse(line):" in text
-    image = job.frame_path(120_000).resolve().as_posix()
-    assert f"- Image: {image}" in text
-    assert Path(image).is_absolute() and Path(image).exists()
+    assert "- Image: frames/t00120000.jpg" in text
+    assert (job.dir / "frames/t00120000.jpg").exists()
+    assert "- Motion: typing a function body" not in text  # a frame with text has no motion line
+    assert "- Description: A webcam showing presenter on webcam." in text  # no text: described
 
 
 def test_transcript_and_sounds(home: Path, tmp_path: Path) -> None:
@@ -191,7 +191,8 @@ def test_text_is_not_truncated(home: Path, tmp_path: Path) -> None:
     long_text = "line with ``` fence\n" + "x" * 6000
     target = next(f for f in frames["frames"] if f["ms"] == 120_000)
     target["text"] = long_text
-    target["description"] = "d" * 4000
+    webcam = next(f for f in frames["frames"] if f["ms"] == 510_000)
+    webcam["description"] = "d" * 4000
     write_json(job.path("frames"), frames)
     out = tmp_path / "pack"
     run_export(job, out)

@@ -5,7 +5,7 @@ Write a Markdown source pack (index plus parts of at most 10 minutes) for note w
 ## Usage
 
 ```text
-analyze-video-axi export [--out DIR] [--force] [--max-tokens N] [-h] job
+analyze-video-axi export [--out DIR] [--force] [--full] [--max-tokens N] [-h] job
 ```
 
 ## Arguments and flags
@@ -15,6 +15,7 @@ analyze-video-axi export [--out DIR] [--force] [--max-tokens N] [-h] job
 | `job` |  | Job id or a unique prefix of at least 4 characters |
 | `--out DIR` |  | Folder to write the pack into (required) |
 | `--force` |  | Write into a non-empty folder that holds something other than this job's pack |
+| `--full` |  | Print every frame's description, motion and whole on-screen text (a much larger pack) |
 | `--max-tokens N` | `4000` | output budget in tokens, 500-20000 (default: 4000) |
 | `-h, --help` |  | show this help and exit |
 
