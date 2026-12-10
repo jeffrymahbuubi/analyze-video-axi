@@ -28,13 +28,17 @@ Run `analyze-video-axi export <job> --out <dir>`, with a folder that is not part
 
 The pack prints repeated on-screen text once per part. A frame whose lines were all printed earlier in
 the part shows `no new lines (see [t=...])` and the time of the frame to look at. A code or terminal
-frame that mostly repeats an earlier screen shows only its new lines and the same pointer. Every
-other frame is printed whole, so a slide that builds up row by row is always complete. If you need
+frame that mostly repeats an earlier screen shows only its new lines and the same pointer. A slide
+that differs from an earlier one in a single line shows that line and the same pointer. Every other
+frame is printed whole, so a slide that builds up row by row is always complete. A launcher popup
+caught on the screen is left out of the text; the frame then says
+`Launcher popup: N lines of on-screen text left out`. If you need
 every frame with its description, motion and whole on-screen text, export with `--full` (a much
 larger pack).
 
-On-screen text is read from the picture by a local model. Text of code and terminal frames is marked
-`(verify before quoting)`; see step 3.
+On-screen text is read from the picture by a local model. Text of code and terminal frames,
+and of any other frame whose text looks like code or commands (a slide that shows a config file, a
+page with install commands), is marked `(verify before quoting)`; see step 3.
 
 Exporting again overwrites the pack only if it changed; a pack you edited by hand is never overwritten
 without `--force`. Keep your notes outside the pack folder.
@@ -56,7 +60,10 @@ For each note:
   picture and quote what it shows. The model that read the screen can get a character wrong in a way
   that changes the meaning: in the test run it read `|| exit 0` where the screen shows `&& exit 0`,
   and it merged two e-mail addresses into one. Text marked `(verify before quoting)` always gets this
-  check.
+  check. A time copied from the pack (`--at 0:09:24`) gives the frame the pack describes; when two
+  frames share that second, the command names the other one. A slide often appears in several frames
+  and their readings can differ (`events.seen(event.id)` in one, `events.seen[event.id]` in the next):
+  compare them, and where they differ let the picture decide.
 - Leave out the names and personal details of private people, for example attendees named on a
   question slide or in a chat window. The speaker and people named as public sources may stay.
 - Cite every claim with the time marker of its source in the form `[t=H:MM:SS]`, copied from the pack.

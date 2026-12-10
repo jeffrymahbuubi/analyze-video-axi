@@ -82,6 +82,10 @@ Times are positions in the original file, and outputs write them as `H:MM:SS`. T
 | `3723` | the same moment, in seconds |
 | `3723s` | the same, with an `s` suffix |
 
+`frame --at` reads a whole second in its own way: it returns the keyframe the index stored in that
+second, which is the frame a `[t=H:MM:SS]` marker refers to, and prints its exact position. Write
+the time with decimals (`3723.0`) to get exactly that position.
+
 A window with `--from` and `--to` selects whatever overlaps it. A window that lies inside skipped dead
 air returns nothing and says that the range was skipped. Durations, such as the `dur` column of
 `scenes`, are written as `M:SS`, or `H:MM:SS` from one hour up.

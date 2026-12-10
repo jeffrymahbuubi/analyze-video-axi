@@ -37,6 +37,10 @@ class _Stub(types.ModuleType):
         )
         parser.add_argument("--offset", type=int, default=0, help="rows to skip")
         parser.add_argument("--fail", choices=["job", "boom"], default=None, help="test hook")
+        parser.add_argument("--loud", action="store_true", help="a switch that turns something on")
+        parser.add_argument(
+            "--no-cache", dest="cache", action="store_false", help="a switch that turns it off"
+        )
 
     def run(self, args: argparse.Namespace) -> Payload:
         self.calls.append(args)
@@ -178,17 +182,34 @@ def test_subcommand_help(stub: _Stub, capsys: pytest.CaptureFixture[str]) -> Non
         "--limit LIMIT",
         "--offset OFFSET",
         "--fail FAIL",
+        "--loud",
+        "--no-cache",
         "--max-tokens N",
         "-h, --help",
     }
     assert flags["--limit LIMIT"]["default"] == "50"
     assert flags["--limit LIMIT"]["help"] == "rows to show (default: 50)"
     assert flags["--max-tokens N"]["default"] == "4000"
+    assert flags["--max-tokens N"]["help"] == "output budget in tokens, 500-20000"
     assert decoded["examples"] == [
         "analyze-video-axi stub <job> --limit 10",
         "analyze-video-axi stub <job>",
     ]
     assert stub.calls == []
+
+
+def test_default_column_follows_the_flag_kind(
+    stub: _Stub, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _, decoded, _ = _run(capsys, "stub", "--help")
+    flags = {row["flag"]: row for row in decoded["flags"]}
+    assert flags["--loud"]["default"] == ""  # store_true
+    assert flags["--no-cache"]["default"] == ""  # store_false: its stored default True is no value
+    assert flags["-h, --help"]["default"] == ""
+    assert flags["--fail FAIL"]["default"] == ""  # default None
+    assert flags["--offset OFFSET"]["default"] == "0"  # a default of 0 is shown
+    assert flags["--limit LIMIT"]["default"] == "50"
+    assert flags["--limit LIMIT"]["help"] == "rows to show (default: 50)"  # %(default)s still fills
 
 
 def test_help_does_not_need_the_required_arguments(

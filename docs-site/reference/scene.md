@@ -15,7 +15,7 @@ analyze-video-axi scene [--full] [--max-tokens N] [-h] job n
 | `job` |  | job id or a unique prefix of it (see `jobs`) |
 | `n` |  | scene number, from 1 (see `scenes`) |
 | `--full` |  | do not truncate text at 1500 characters (the budget still applies) |
-| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 (default: 4000) |
+| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 |
 | `-h, --help` |  | show this help and exit |
 
 ## Examples

@@ -4,7 +4,13 @@ import random
 
 import pytest
 
-from analyze_video_axi.screen_text import CODE_KINDS, TextPlan, line_key, plan_texts
+from analyze_video_axi.screen_text import (
+    CODE_KINDS,
+    NEAR_MIN_LINES,
+    TextPlan,
+    line_key,
+    plan_texts,
+)
 
 # --- line_key ------------------------------------------------------------------------------------
 
@@ -144,6 +150,75 @@ def test_first_frame_is_whole() -> None:
 def test_seen_set_is_per_call() -> None:
     plan_texts([(1, "terminal", "A\nB")])
     assert plan_texts([(1, "terminal", "A\nB")])[1].mode == "whole"
+
+
+# --- one replaced line ---------------------------------------------------------------------------
+
+
+def test_near_min_lines() -> None:
+    assert NEAR_MIN_LINES == 6
+
+
+def test_slide_with_one_replaced_line_shows_that_line() -> None:
+    old = [*lines("slide", 7), "# phpstan.neon"]
+    new = [*lines("slide", 7), "# onpstan-neon"]
+    plans = plan_texts([(1000, "slide", "\n".join(old)), (2000, "slide", "\n".join(new))])
+    assert plans[1000].mode == "whole"
+    assert plans[2000] == TextPlan("new", ("# onpstan-neon",), 1000)
+
+
+def test_slide_of_four_lines_with_one_replaced_is_whole() -> None:
+    plans = plan_texts([(1000, "slide", "a\nb\nc\nd"), (2000, "slide", "a\nb\nc\ne")])
+    assert plans[2000] == TextPlan("whole", (), None)
+
+
+def test_slide_of_exactly_the_minimum_lines_counts() -> None:
+    old = lines("row", NEAR_MIN_LINES)
+    new = [*old[:-1], "swapped"]
+    plans = plan_texts([(1, "slide", "\n".join(old)), (2, "slide", "\n".join(new))])
+    assert plans[2] == TextPlan("new", ("swapped",), 1)
+
+
+def test_one_new_line_whose_others_come_from_two_frames_is_whole() -> None:
+    first, second = lines("a", 3), lines("b", 3)
+    frames = [
+        (1000, "slide", "\n".join(first)),
+        (2000, "slide", "\n".join(second)),
+        (3000, "slide", "\n".join([*first, *second[:2], "fresh"])),
+    ]
+    assert plan_texts(frames)[3000] == TextPlan("whole", (), None)
+
+
+@pytest.mark.parametrize("kind", ["browser", "diagram", "webcam", "other"])
+def test_other_kinds_behave_like_slide_for_one_replaced_line(kind: str) -> None:
+    old = lines("old", 8)
+    new = [*old[:-1], "swapped"]
+    plans = plan_texts([(1, kind, "\n".join(old)), (2, kind, "\n".join(new))])
+    assert plans[2] == TextPlan("new", ("swapped",), 1)
+
+
+def test_terminal_keeps_the_half_rule() -> None:
+    old = lines("old", 8)
+    new = [*old[:-1], "swapped"]
+    plans = plan_texts([(1, "terminal", "\n".join(old)), (2, "terminal", "\n".join(new))])
+    assert plans[2] == TextPlan("new", ("swapped",), 1)  # 1 of 8 is fewer than half
+    plans = plan_texts([(1, "terminal", "a\nb"), (2, "terminal", "a\nc")])
+    assert plans[2].mode == "whole"  # 1 of 2 is half
+
+
+def test_two_replaced_lines_are_whole() -> None:
+    old = lines("old", 8)
+    new = [*old[:-2], "swapped 1", "swapped 2"]
+    plans = plan_texts([(1, "slide", "\n".join(old)), (2, "slide", "\n".join(new))])
+    assert plans[2].mode == "whole"
+
+
+def test_a_later_frame_points_at_the_entry_that_printed_a_replaced_line() -> None:
+    old = lines("old", 8)
+    swapped = [*old[:-1], "swapped"]
+    frames = [(1, "slide", "\n".join(old)), (2, "slide", "\n".join(swapped))]
+    frames.append((3, "slide", "swapped"))
+    assert plan_texts(frames)[3] == TextPlan("same", (), 2)
 
 
 # --- pointer choice ------------------------------------------------------------------------------

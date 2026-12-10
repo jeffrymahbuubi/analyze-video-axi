@@ -39,7 +39,8 @@ Run any command with `--help` for its flags. Times are positions in the original
      `--fields text,motion,title,status` adds columns.
    - `sounds <job>` lists non-speech sound events (applause, music).
    - `frame <job> --at <time> [--crop x,y,w,h]` extracts one full-resolution frame from the original
-     file, optionally cropped, for zooming into code or small text.
+     file, optionally cropped, for zooming into code or small text. A whole-second time, such as a `[t=...]` marker, gives the
+     keyframe the index describes in that second; a time with decimals (`564.0`) is used as given.
 5. `jobs` lists indexed videos, `show <job>` gives one job's stages, dead air and disk use, and
    `rm <job>` removes a job (`--work` removes only the intermediate files).
 

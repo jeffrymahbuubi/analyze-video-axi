@@ -27,7 +27,14 @@ from analyze_video_axi.store import models_root
 SUMMARY = "Check ffmpeg, the compute device, the 4-bit package and the model folders"
 
 
+_EXAMPLES = """\
+examples:
+  analyze-video-axi doctor
+"""
+
+
 def configure(parser: argparse.ArgumentParser) -> None:
+    parser.epilog = _EXAMPLES
     del parser  # doctor takes no flags beyond the global ones
 
 

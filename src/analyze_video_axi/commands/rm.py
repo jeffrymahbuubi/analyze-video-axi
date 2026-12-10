@@ -17,7 +17,15 @@ SUMMARY = "Delete a job, or only its intermediate work files with --work"
 _FULL_ID = re.compile(r"[0-9a-f]{16}")
 
 
+_EXAMPLES = """\
+examples:
+  analyze-video-axi rm <job>
+  analyze-video-axi rm <job> --work
+"""
+
+
 def configure(parser: argparse.ArgumentParser) -> None:
+    parser.epilog = _EXAMPLES
     parser.description = "Delete a job folder. Removing something that is already gone is a no-op."
     parser.add_argument("job", help="job id (the full id when the job may already be gone)")
     parser.add_argument(

@@ -78,7 +78,7 @@ def _command_page(name: str) -> str:
         *rows,
         "",
     ]
-    if examples != [usage]:
+    if examples:
         lines += ["## Examples", "", "```text", *examples, "```", ""]
     lines.append(_NOTE)
     return "\n".join(lines) + "\n"

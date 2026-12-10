@@ -81,24 +81,25 @@ def test_cells_escape_pipe_and_angle_brackets(monkeypatch: pytest.MonkeyPatch) -
     assert "| Find &lt;job&gt; &amp; more |" in overview
 
 
-def test_no_examples_section_when_the_only_example_is_the_usage(
+def test_every_command_page_has_an_examples_section() -> None:
+    pages = docgen.build_pages()
+    for name in COMMANDS:
+        page = pages[f"reference/{'index-command' if name == 'index' else name}.md"]
+        assert "## Examples\n\n```text\nanalyze-video-axi" in page, name
+
+
+def test_no_examples_section_for_a_command_without_examples(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def bare(name: str) -> dict[str, Any]:
         data = _fake_help(name)
-        data["examples"] = [data["usage"]]
+        data["examples"] = []
         return data
 
     monkeypatch.setattr(docgen, "command_help", bare)
     assert "## Examples" not in docgen.build_pages()["reference/home.md"]
     monkeypatch.setattr(docgen, "command_help", _fake_help)
     assert "## Examples" in docgen.build_pages()["reference/home.md"]
-
-
-def test_command_without_an_epilog_has_no_examples_section() -> None:
-    data = cli.command_help("index")
-    assert data["examples"] == [data["usage"]]
-    assert "## Examples" not in docgen.build_pages()["reference/index-command.md"]
 
 
 def test_check_reports_a_differing_page_until_regenerated(

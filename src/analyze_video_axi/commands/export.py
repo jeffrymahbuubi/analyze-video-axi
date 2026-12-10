@@ -6,8 +6,6 @@ model is used; the agent session writes the knowledge notes from the pack.
 """
 
 import argparse
-import hashlib
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -25,17 +23,29 @@ from analyze_video_axi.contracts import (
     est_tokens,
     fmt_time,
 )
-from analyze_video_axi.screen_text import CODE_KINDS, TextPlan, plan_texts
+from analyze_video_axi.pack_files import write_pack
+from analyze_video_axi.screen_text import (
+    CODE_KINDS,
+    TextPlan,
+    looks_like_code,
+    plan_texts,
+    strip_launcher,
+)
 
 SUMMARY = "Write a Markdown source pack (index plus parts of at most 10 minutes) for note writing"
 
-MARKER = ".analyze-video-axi-export.json"
-MARKER_SCHEMA = "analyze-video-axi/export/v1"
 MAX_PART_MS = 600_000
 PARAGRAPH_MS = 60_000
 
+_EXAMPLES = """\
+examples:
+  analyze-video-axi export <job> --out notes-src
+  analyze-video-axi export <job> --out notes-src --full
+"""
+
 
 def configure(parser: argparse.ArgumentParser) -> None:
+    parser.epilog = _EXAMPLES
     parser.add_argument("job", help="Job id or a unique prefix of at least 4 characters")
     parser.add_argument("--out", metavar="DIR", help="Folder to write the pack into (required)")
     parser.add_argument(
@@ -133,7 +143,8 @@ def _transcript_paragraphs(segments: list[Segment]) -> list[str]:
 def _text_lines(frame: Frame, plan: TextPlan | None) -> list[str]:
     """The on-screen text of a frame: whole, its new lines with a pointer, or a pointer only."""
     text = frame["text"]
-    verify = " (verify before quoting)" if frame["kind"] in CODE_KINDS else ""
+    code = frame["kind"] in CODE_KINDS or looks_like_code(text)
+    verify = " (verify before quoting)" if code else ""
     if plan is None or plan.mode == "whole":
         fence = _fence(text)
         return [f"- On-screen text{verify}:", "", fence + "text", text, fence]
@@ -148,21 +159,35 @@ def _text_lines(frame: Frame, plan: TextPlan | None) -> list[str]:
     return [head, "", fence + "text", body, fence]
 
 
-def _frame_lines(frame: Frame, plan: TextPlan | None, *, full: bool) -> list[str]:
+def _frame_lines(frame: Frame, plan: TextPlan | None, cut: int, *, full: bool) -> list[str]:
     if frame["status"] != "ok":
         head = f"#### {_t(frame['ms'])} not described (status {frame['status']})"
         return [head, "", f"- Image: {frame['file']}", ""]
     lines = [f"#### {_t(frame['ms'])} {frame['kind']}: {frame['title']}", ""]
     has_text = bool(frame["text"].strip())
-    if full or not has_text:
+    # a frame whose text was all launcher popup: its description and motion describe the popup
+    if full or not (has_text or cut):
         lines.append(f"- Description: {frame['description']}")
         if frame["motion"]:
             lines.append(f"- Motion: {frame['motion']}")
     lines.append(f"- Image: {frame['file']}")
+    if cut:
+        noun = "1 line" if cut == 1 else f"{cut} lines"
+        lines.append(f"- Launcher popup: {noun} of on-screen text left out")
     if has_text:
         lines += _text_lines(frame, None if full else plan)
     lines.append("")
     return lines
+
+
+def _strip_popups(frames: dict[int, Frame]) -> dict[int, int]:
+    """Cut the launcher popup out of each frame's text, in place; ms -> non-blank lines cut."""
+    cuts: dict[int, int] = {}
+    for ms, frame in frames.items():
+        frame["text"], cut = strip_launcher(frame["text"])
+        if cut:
+            cuts[ms] = cut
+    return cuts
 
 
 def _unique_frames(scene: Scene, frames: dict[int, Frame]) -> list[Frame]:
@@ -191,6 +216,7 @@ def _scene_lines(
     segments: list[Segment],
     events: list[SoundEvent],
     plans: dict[int, TextPlan],
+    cuts: dict[int, int],
     *,
     full: bool,
 ) -> list[str]:
@@ -213,7 +239,7 @@ def _scene_lines(
     if not unique:
         lines += ["(no frames in this scene)", ""]
     for frame in unique:
-        lines += _frame_lines(frame, plans.get(frame["ms"]), full=full)
+        lines += _frame_lines(frame, plans.get(frame["ms"]), cuts.get(frame["ms"], 0), full=full)
     if events:
         lines += ["### Sounds", ""]
         lines += [
@@ -256,6 +282,7 @@ def _part_file(
     filename: str,
     frames: dict[int, Frame],
     owned: dict[int, tuple[list[Segment], list[SoundEvent]]],
+    cuts: dict[int, int],
     *,
     full: bool,
 ) -> str:
@@ -274,7 +301,7 @@ def _part_file(
     plans = {} if full else _part_plans(part, frames)
     for scene in part.scenes:
         segments, events = owned.get(scene["n"], ([], []))
-        lines += _scene_lines(scene, frames, segments, events, plans, full=full)
+        lines += _scene_lines(scene, frames, segments, events, plans, cuts, full=full)
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
@@ -339,6 +366,7 @@ def build_pack(job: Job, *, full: bool = False) -> dict[str, str]:
             help=[f"Run `analyze-video-axi show {job.id}` to see the state of every stage"],
         )
     frames = {f["ms"]: f for f in job.load_frames()["frames"]}
+    cuts = _strip_popups(frames) if not full else {}
     dead = job.load_deadair()["dead"] if job.path("deadair").exists() else []
     transcript = job.load_transcript()["segments"] if job.path("transcript").exists() else []
     sounds = job.load_sounds()["events"] if job.path("sounds").exists() else []
@@ -362,92 +390,8 @@ def build_pack(job: Job, *, full: bool = False) -> dict[str, str]:
         )
     }
     for part, name in zip(parts, names, strict=True):
-        pack[name] = _part_file(part, len(parts), job, name, frames, owned, full=full)
+        pack[name] = _part_file(part, len(parts), job, name, frames, owned, cuts, full=full)
     return pack
-
-
-# --- writing -------------------------------------------------------------------------------------
-
-
-def _sha(data: bytes) -> str:
-    return hashlib.sha256(data).hexdigest()
-
-
-def _read_marker(out: Path) -> dict[str, Any] | None:
-    path = out / MARKER
-    if not path.is_file():
-        return None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
-    if not isinstance(data, dict):
-        return None
-    marker = cast(dict[str, Any], data)
-    if marker.get("schema") != MARKER_SCHEMA or not isinstance(marker.get("files"), dict):
-        return None
-    return marker
-
-
-def _disk_hash(path: Path) -> str | None:
-    try:
-        return _sha(path.read_bytes())
-    except OSError:
-        return None
-
-
-def _write(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-
-
-def write_pack(out: Path, job_id: str, pack: dict[str, str], *, force: bool) -> list[str]:
-    """Write the pack into `out`; return the files that changed. Refuses foreign folders."""
-    if out.exists() and not out.is_dir():
-        raise CliError(f"{out} exists and is not a folder", help=["Pick another `--out` folder"])
-    data = {rel: text.encode("utf-8") for rel, text in pack.items()}
-    hashes = {rel: _sha(blob) for rel, blob in data.items()}
-    marker = _read_marker(out) if out.exists() else None
-    old: dict[str, str] = {}
-    if out.exists() and any(out.iterdir()):
-        retry = f"Run `analyze-video-axi export {job_id} --out {out} --force` to write anyway"
-        if marker is None:
-            if not force:
-                raise CliError(
-                    f"{out} is not empty and holds no earlier export",
-                    help=["Pick an empty folder with `--out`", retry],
-                )
-        else:
-            old = cast(dict[str, str], marker["files"])
-            if marker.get("job") != job_id and not force:
-                raise CliError(
-                    f"{out} holds the pack of job {marker.get('job')}, not {job_id}",
-                    help=["Pick another `--out` folder", retry],
-                )
-            edited = [
-                r for r, h in old.items() if (d := _disk_hash(out / r)) is not None and d != h
-            ]
-            if edited and not force:
-                raise CliError(
-                    f"{len(edited)} pack file(s) in {out} were changed by hand, e.g. {edited[0]}",
-                    help=["Pick another `--out` folder", retry],
-                )
-    written: list[str] = []
-    for rel, blob in data.items():
-        if _disk_hash(out / rel) != hashes[rel]:
-            _write(out / rel, blob)
-            written.append(rel)
-    for rel in old:
-        if rel not in data:
-            (out / rel).unlink(missing_ok=True)
-            written.append(rel)
-    marker_doc = {"schema": MARKER_SCHEMA, "job": job_id, "files": hashes}
-    marker_blob = (json.dumps(marker_doc, indent=1, sort_keys=True) + "\n").encode("utf-8")
-    if _disk_hash(out / MARKER) != _sha(marker_blob):
-        _write(out / MARKER, marker_blob)
-        if not written:
-            written.append(MARKER)
-    return written
 
 
 def run(args: argparse.Namespace) -> Payload:

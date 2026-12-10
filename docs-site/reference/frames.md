@@ -16,11 +16,11 @@ analyze-video-axi frames [--scene N] [--from TIME] [--to TIME] [--limit LIMIT] [
 | `--scene N` |  | only the frames of scene N |
 | `--from TIME` |  | only what overlaps this position or later (H:MM:SS, MM:SS, seconds, 90s) |
 | `--to TIME` |  | only what overlaps before this position (same formats as --from) |
-| `--limit LIMIT` | `20` | rows per page (default 20) |
-| `--offset OFFSET` |  | rows to skip (default 0) |
+| `--limit LIMIT` | `20` | rows per page |
+| `--offset OFFSET` | `0` | rows to skip |
 | `--fields A,B` |  | extra columns, comma separated: text, motion, title, status |
 | `--full` |  | do not truncate text fields (the budget still applies) |
-| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 (default: 4000) |
+| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 |
 | `-h, --help` |  | show this help and exit |
 
 ## Examples

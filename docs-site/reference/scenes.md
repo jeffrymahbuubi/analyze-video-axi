@@ -16,11 +16,11 @@ analyze-video-axi scenes [--from TIME] [--to TIME] [--kind KIND] [--limit LIMIT]
 | `--from TIME` |  | only what overlaps this position or later (H:MM:SS, MM:SS, seconds, 90s) |
 | `--to TIME` |  | only what overlaps before this position (same formats as --from) |
 | `--kind KIND` |  | only scenes of this kind: slide, code, terminal, browser, diagram, webcam, other |
-| `--limit LIMIT` | `50` | rows per page (default 50) |
-| `--offset OFFSET` |  | rows to skip (default 0) |
+| `--limit LIMIT` | `50` | rows per page |
+| `--offset OFFSET` | `0` | rows to skip |
 | `--fields A,B` |  | extra columns, comma separated: summary, end, frames |
 | `--full` |  | do not truncate summaries (the budget still applies) |
-| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 (default: 4000) |
+| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 |
 | `-h, --help` |  | show this help and exit |
 
 ## Examples

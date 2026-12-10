@@ -16,8 +16,8 @@ analyze-video-axi search [--in A,B] [--limit LIMIT] [--offset OFFSET] [--max-tok
 | `query` |  | words to find; every word must occur (any case) |
 | `--in A,B` |  | restrict the sources, any of: speech, text, visual, sound, scene (default: all) |
 | `--limit LIMIT` | `20` | rows per page |
-| `--offset OFFSET` |  | rows to skip |
-| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 (default: 4000) |
+| `--offset OFFSET` | `0` | rows to skip |
+| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 |
 | `-h, --help` |  | show this help and exit |
 
 ## Examples

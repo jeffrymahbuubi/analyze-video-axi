@@ -26,7 +26,14 @@ def fmt_bytes(size: int) -> str:
     return f"{int(value)} B" if unit == "B" else f"{value:.1f} {unit}"
 
 
+_EXAMPLES = """\
+examples:
+  analyze-video-axi show <job>
+"""
+
+
 def configure(parser: argparse.ArgumentParser) -> None:
+    parser.epilog = _EXAMPLES
     parser.description = "Show one job: stages with status and progress, skipped dead air, disk."
     parser.add_argument("job", help="job id or a unique prefix of at least 4 characters")
 

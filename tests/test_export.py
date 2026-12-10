@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from analyze_video_axi import pack_files
 from analyze_video_axi.commands import export
 from analyze_video_axi.contracts import CliError, Job, Scene, Segment, write_json
 from helpers import make_job
@@ -231,7 +232,7 @@ def test_marker_has_no_time_and_records_hashes(home: Path, tmp_path: Path) -> No
     job = make_job(home)
     out = tmp_path / "pack"
     run_export(job, out)
-    marker = json.loads((out / export.MARKER).read_text(encoding="utf-8"))
+    marker = json.loads((out / pack_files.MARKER).read_text(encoding="utf-8"))
     assert marker["job"] == job.id
     assert set(marker["files"]) == {"index.md", "parts/01.md"}
     assert not re.search(r"20\d\d-\d\d-\d\d", json.dumps(marker))

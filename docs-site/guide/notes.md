@@ -49,14 +49,17 @@ notes-src/
   are printed only when the frame has no on-screen text.
 - **Repeated on-screen text is printed once per part.** A frame whose lines were all shown earlier in
   the part says `no new lines` and names the frame to look at. A code or terminal frame that mostly
-  repeats an earlier screen shows only its new lines and the same pointer. Every other frame is printed
-  whole, so a slide that builds up row by row is always complete. No on-screen line is dropped from a
-  part. To get every frame with its description, motion and whole on-screen text, export with `--full`;
+  repeats an earlier screen shows only its new lines and the same pointer. A slide that differs from an
+  earlier one in a single line shows that line and the same pointer. Every other frame is printed
+  whole, so a slide that builds up row by row is always complete. The text of a launcher popup
+  (Raycast) that was open on the screen is left out, and the frame says how many lines. No other
+  on-screen line is dropped from a part. To get every frame with its description, motion and whole on-screen text, export with `--full`;
   the pack is then much larger.
 - **Code and commands are marked `verify before quoting`.** On-screen text is read from the picture by
   a local model and can be wrong, most of all in code and commands (an operator, a quote, an address).
   Each part and `index.md` say how to check a frame: `analyze-video-axi frame <job> --at <time>`, with
-  `--crop x,y,w,h` to zoom in.
+  `--crop x,y,w,h` to zoom in. The mark is on every code and terminal frame, and on any other frame,
+  such as a slide, whose text looks like code or commands.
 - **Every scene heading and every frame entry carries a time marker `[t=H:MM:SS]`**, and the transcript
   has one at least every 60 seconds. These markers are what the notes cite.
 

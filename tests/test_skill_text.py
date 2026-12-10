@@ -68,3 +68,11 @@ def test_skill_md_tells_to_verify_and_names_full(skill: str) -> None:
 def test_skill_md_frontmatter_is_unchanged(skill: str) -> None:
     front = re.match(r"---\nname: analyze-video-axi\ndescription: (.+)\n---\n", skill)
     assert front and front.group(1).startswith("Understand a local video file")
+
+
+def test_workflow_names_code_on_slides_and_repeated_slides(workflow: str, skill: str) -> None:
+    assert "looks like code or commands" in _step(workflow, 2)
+    notes = _step(workflow, 3)
+    assert "several frames" in notes and "differ" in notes
+    assert "copied from the pack" in notes
+    assert "whole-second time" in skill

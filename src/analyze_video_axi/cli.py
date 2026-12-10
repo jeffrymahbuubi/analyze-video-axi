@@ -142,7 +142,7 @@ def _add_globals(parser: _Parser) -> None:
         type=_budget,
         default=DEFAULT_MAX_TOKENS,
         metavar="N",
-        help=f"output budget in tokens, {MIN_MAX_TOKENS}-{MAX_MAX_TOKENS} (default: %(default)s)",
+        help=f"output budget in tokens, {MIN_MAX_TOKENS}-{MAX_MAX_TOKENS}",
     )
     parser.add_argument("-h", "--help", action="store_true", help="show this help and exit")
 
@@ -196,14 +196,17 @@ def _help_data(name: str, module: _CommandModule, parser: _Parser) -> dict[str, 
     usage = " ".join(parser.format_usage().removeprefix("usage:").split())
     flags: list[dict[str, str]] = []
     for action in actions:
-        default = "" if action.default in (None, argparse.SUPPRESS, False) else str(action.default)
+        no_default = (
+            action.nargs == 0 or action.default is None or action.default == argparse.SUPPRESS
+        )
+        default = "" if no_default else str(action.default)
         label = ", ".join(action.option_strings) or action.dest
         if action.option_strings and action.nargs != 0:
             label += f" {action.metavar or action.dest.upper()}"
         text = (action.help or "").replace("%(default)s", default)
         flags.append({"flag": label, "default": default, "help": text})
     epilog = [line.strip() for line in (parser.epilog or "").splitlines() if line.strip()]
-    examples = [x for x in epilog if not x.endswith(":")] or [usage]
+    examples = [x for x in epilog if not x.endswith(":")]
     return {
         "command": name,
         "summary": module.SUMMARY,

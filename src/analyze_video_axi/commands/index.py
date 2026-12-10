@@ -11,8 +11,16 @@ SUMMARY = "Index a video file (speech, frames, scenes, sounds); cached when alre
 DEFAULT_MAX_FRAMES = 900
 DEFAULT_SCENE_THRESHOLD = 0.10
 
+_EXAMPLES = """\
+examples:
+  analyze-video-axi index talk.mp4
+  analyze-video-axi index talk.mp4 --from-stage describe
+  analyze-video-axi index talk.mp4 --model 8b-4bit --max-frames 400
+"""
+
 
 def configure(parser: argparse.ArgumentParser) -> None:
+    parser.epilog = _EXAMPLES
     parser.add_argument("video", help="path to a local video file")
     parser.add_argument("--force", action="store_true", help="rerun every stage")
     parser.add_argument(
@@ -25,24 +33,25 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "--no-skip-dead-air",
         dest="skip_dead_air",
         action="store_false",
-        help="process the whole file; dead-air ranges are still recorded",
+        help="process the whole file instead of skipping dead air; "
+        "dead-air ranges are still recorded",
     )
     parser.add_argument(
         "--max-frames",
         type=int,
         default=DEFAULT_MAX_FRAMES,
-        help=f"keyframe budget (default {DEFAULT_MAX_FRAMES})",
+        help="keyframe budget",
     )
     parser.add_argument(
         "--scene-threshold",
         type=float,
         default=DEFAULT_SCENE_THRESHOLD,
-        help=f"ffmpeg scene-change threshold, 0 to 1 (default {DEFAULT_SCENE_THRESHOLD})",
+        help="ffmpeg scene-change threshold, 0 to 1",
     )
     parser.add_argument(
         "--device",
         default="auto",
-        help="auto, cuda or cpu (default auto: the GPU when usable)",
+        help="auto, cuda or cpu; auto uses the GPU when usable",
     )
     parser.add_argument(
         "--model",

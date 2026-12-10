@@ -330,3 +330,160 @@ def test_full_into_a_folder_with_the_lean_pack_rewrites_it(home: Path, tmp_path:
 def test_lean_pack_is_smaller_than_full(home: Path, tmp_path: Path) -> None:
     lean, full, _ = lean_and_full(home, tmp_path)
     assert len(part(lean)) < len(part(full))
+
+
+# --- launcher popup ------------------------------------------------------------------------------
+
+POPUP_FIRST = "Search for apps and commands..."
+
+
+def popup_text(*content: str, apps: int = 3) -> str:
+    """A launcher popup (`apps` + 7 non-blank lines) followed by the content lines."""
+    popup = [
+        POPUP_FIRST,
+        "Upgrade to Raycast v2",
+        "Suggestions",
+        *(f"App {i}" for i in range(apps)),
+        "Commands",
+        "Install Browser Extension",
+        "Browser",
+        "Actions",
+    ]
+    return "\n".join([*popup, *content])
+
+
+def test_popup_frame_counts_the_lines_left_out(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    set_frames(job, t150000=("terminal", popup_text("$ git cherry-pick step-11", "done")))
+    out = tmp_path / "pack"
+    run(job, out)
+    block = entries(part(out))["[t=0:02:30]"]
+    assert block.index("- Image: ") < block.index("- Launcher popup: 10 lines of on-screen text")
+    assert "- Launcher popup: 10 lines of on-screen text left out\n" in block
+    assert "```text\n$ git cherry-pick step-11\ndone\n```" in block
+    for line in (POPUP_FIRST, "Suggestions", "App 0", "Actions", "Raycast"):
+        assert line not in block
+    assert "- On-screen text (verify before quoting):" in block
+
+
+def test_one_line_is_singular(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    set_frames(job, t60000=("slide", f"{POPUP_FIRST}\nGoals"))
+    out = tmp_path / "pack"
+    run(job, out)
+    block = entries(part(out))["[t=0:01:00]"]
+    assert "- Launcher popup: 1 line of on-screen text left out\n" in block
+    assert "1 lines" not in block
+    assert "```text\nGoals\n```" in block
+
+
+def test_popup_only_frame_shows_heading_image_and_the_note(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    set_frames(job, t60000=("slide", popup_text()))
+    out = tmp_path / "pack"
+    run(job, out)
+    block = entries(part(out))["[t=0:01:00]"]
+    assert block.startswith("[t=0:01:00] slide: ")
+    assert "- Image: frames/t00060000.jpg\n" in block
+    assert "- Launcher popup: 10 lines of on-screen text left out" in block
+    for absent in ("Description", "Motion", "On-screen text", "```"):
+        assert absent not in block
+
+
+def test_later_frame_repeating_the_content_under_the_popup_has_no_new_lines(
+    home: Path, tmp_path: Path
+) -> None:
+    job = make_job(home, n_scenes=1)
+    set_frames(
+        job,
+        t150000=("terminal", "$ pytest\n3 passed"),
+        t420000=("terminal", popup_text("$ pytest", "3 passed")),
+    )
+    out = tmp_path / "pack"
+    run(job, out)
+    block = entries(part(out))["[t=0:07:00]"]
+    assert "- On-screen text: no new lines (see [t=0:02:30])" in block
+    assert "- Launcher popup: 10 lines of on-screen text left out" in block
+    assert "```" not in block
+
+
+def test_full_keeps_the_popup_and_no_note(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    set_frames(job, t150000=("terminal", popup_text("$ ls")), t60000=("slide", popup_text()))
+    out = tmp_path / "pack"
+    run(job, out, "--full")
+    text = part(out)
+    assert "Launcher popup" not in text
+    found = entries(text)
+    assert f"```text\n{popup_text('$ ls')}\n```" in found["[t=0:02:30]"]
+    assert "- Description:" in found["[t=0:01:00]"]
+
+
+def test_frame_without_the_first_line_is_unchanged(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    lookalike = "Slack\nSuggestions\nActions"
+    set_frames(job, t60000=("slide", lookalike))
+    plain, full = tmp_path / "plain", tmp_path / "full"
+    run(job, plain)
+    block = entries(part(plain))["[t=0:01:00]"]
+    assert "Launcher popup" not in block
+    assert f"```text\n{lookalike}\n```" in block
+    run(job, full, "--full")
+    assert entries(part(full))["[t=0:01:00]"].endswith(f"```text\n{lookalike}\n```\n")
+
+
+def test_popup_never_changes_headings_transcript_or_markers(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    plain = tmp_path / "plain"
+    run(job, plain)
+    set_frames(
+        job,
+        t60000=("slide", popup_text()),
+        t150000=("terminal", popup_text("$ pytest")),
+        t240000=("browser", popup_text("localhost", apps=0)),
+    )
+    popped = tmp_path / "popped"
+    run(job, popped)
+    assert skeleton(part(plain)) == skeleton(part(popped))
+    assert times(part(plain)) == times(part(popped))
+    assert (plain / "index.md").read_text(encoding="utf-8") == (popped / "index.md").read_text(
+        encoding="utf-8"
+    )
+
+
+def test_exporting_a_popup_job_twice_is_up_to_date(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    set_frames(job, t150000=("terminal", popup_text("$ ls")))
+    out = tmp_path / "pack"
+    assert run(job, out).data["status"] == "written"
+    assert run(job, out).data["status"] == "already up to date"
+
+
+# --- one replaced line ---------------------------------------------------------------------------
+
+
+def test_slide_with_one_replaced_line_shows_one_new_line(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    base = [f"point {i}" for i in range(7)]
+    set_frames(
+        job,
+        t60000=("slide", "\n".join([*base, "# phpstan.neon"])),
+        t90000=("slide", "\n".join([*base, "# onpstan-neon"])),
+    )
+    out = tmp_path / "pack"
+    run(job, out)
+    block = entries(part(out))["[t=0:01:30]"]
+    assert "- On-screen text, 1 new line (the rest: see [t=0:01:00]):" in block
+    assert "verify before quoting" not in block
+    assert "```text\n# onpstan-neon\n```" in block
+    assert "point 3" not in block
+
+
+def test_short_slide_with_one_replaced_line_is_whole(home: Path, tmp_path: Path) -> None:
+    job = make_job(home, n_scenes=1)
+    set_frames(job, t60000=("slide", "a\nb\nc\nd"), t90000=("slide", "a\nb\nc\ne"))
+    out = tmp_path / "pack"
+    run(job, out)
+    block = entries(part(out))["[t=0:01:30]"]
+    assert "- On-screen text:\n" in block
+    assert "```text\na\nb\nc\ne\n```" in block

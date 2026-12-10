@@ -24,7 +24,16 @@ CODEX_NOTE = (
 )
 
 
+_EXAMPLES = """\
+examples:
+  analyze-video-axi setup --agent claude
+  analyze-video-axi setup --skill
+  analyze-video-axi setup --agent claude,codex --scope user
+"""
+
+
 def configure(parser: argparse.ArgumentParser) -> None:
+    parser.epilog = _EXAMPLES
     parser.add_argument(
         "--agent",
         action="append",
@@ -35,7 +44,7 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "--scope",
         choices=("project", "user"),
         default="project",
-        help="project = current directory (default), user = your home directory",
+        help="project = current directory, user = your home directory",
     )
     parser.add_argument(
         "--skill", action="store_true", help="Copy the bundled Agent Skill into the skills folder"

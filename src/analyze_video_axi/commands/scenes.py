@@ -67,10 +67,8 @@ def add_window_args(parser: argparse.ArgumentParser) -> None:
 def add_list_args(
     parser: argparse.ArgumentParser, *, default_limit: int, optional_fields: Sequence[str]
 ) -> None:
-    parser.add_argument(
-        "--limit", type=int, default=default_limit, help=f"rows per page (default {default_limit})"
-    )
-    parser.add_argument("--offset", type=int, default=0, help="rows to skip (default 0)")
+    parser.add_argument("--limit", type=int, default=default_limit, help="rows per page")
+    parser.add_argument("--offset", type=int, default=0, help="rows to skip")
     parser.add_argument(
         "--fields",
         metavar="A,B",

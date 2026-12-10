@@ -16,7 +16,15 @@ HOME_LIMIT = 20
 _COLUMNS = ("id", "file", "duration", "status")
 
 
+_EXAMPLES = """\
+examples:
+  analyze-video-axi
+  analyze-video-axi home --here
+"""
+
+
 def configure(parser: argparse.ArgumentParser) -> None:
+    parser.epilog = _EXAMPLES
     parser.description = "Show the executable, the store and the newest indexed videos."
     parser.add_argument(
         "--here",

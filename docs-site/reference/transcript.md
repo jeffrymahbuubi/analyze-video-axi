@@ -17,10 +17,10 @@ analyze-video-axi transcript [--scene N] [--from TIME] [--to TIME] [--limit LIMI
 | `--from TIME` |  | window start (1:02:03, 62:03, 3723) |
 | `--to TIME` |  | window end |
 | `--limit LIMIT` | `50` | rows per page |
-| `--offset OFFSET` |  | rows to skip |
+| `--offset OFFSET` | `0` | rows to skip |
 | `--fields A,B` |  | extra fields to show: end, scene |
 | `--full` |  | do not truncate segment text |
-| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 (default: 4000) |
+| `--max-tokens N` | `4000` | output budget in tokens, 500-20000 |
 | `-h, --help` |  | show this help and exit |
 
 ## Examples

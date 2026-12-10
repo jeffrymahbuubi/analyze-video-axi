@@ -13,16 +13,22 @@ EXTRA_FIELDS = ("created", "source")
 ALL_FIELDS = DEFAULT_FIELDS + EXTRA_FIELDS
 
 
+_EXAMPLES = """\
+examples:
+  analyze-video-axi jobs
+  analyze-video-axi jobs --limit 10 --fields id,file,status,created
+"""
+
+
 def configure(parser: argparse.ArgumentParser) -> None:
+    parser.epilog = _EXAMPLES
     parser.description = "List the indexed videos in the store, newest first."
-    parser.add_argument(
-        "--limit", type=int, default=DEFAULT_LIMIT, help=f"rows to show (default {DEFAULT_LIMIT})"
-    )
-    parser.add_argument("--offset", type=int, default=0, help="rows to skip (default 0)")
+    parser.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="rows to show")
+    parser.add_argument("--offset", type=int, default=0, help="rows to skip")
     parser.add_argument(
         "--fields",
         default=",".join(DEFAULT_FIELDS),
-        help=f"columns from {','.join(ALL_FIELDS)} (default {','.join(DEFAULT_FIELDS)})",
+        help=f"columns from {','.join(ALL_FIELDS)}",
     )
 
 
